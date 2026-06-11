@@ -1,0 +1,39 @@
+{
+    "manifest_version": 3,
+    "name": "Memo",
+    "version": "1.1.0",
+    "description": "A lightweight notebook that follows you across the web.",
+    "permissions": ["storage", "activeTab", "commands"],
+    "icons": {
+        "16": "images/16-memo-browser-logo.png",
+        "32": "images/32-memo-browser-logo.png",
+        "48": "images/48-memo-browser-logo.png",
+        "128": "images/128-memo-browser-logo.png"
+    },
+    "chrome_url_overrides" : {
+        "newtab": "newtab.html"
+    },
+    "action": {
+        "default_popup": "popup.html"
+    },
+    "content_scripts": [
+        {
+            "matches": ["<all_urls>"],
+            "js": ["application.js"],
+            "css": ["styles.css"]
+        }
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+
+    "commands": {
+        "open_memo": {
+            "suggested_key": {
+                "default": "Ctrl+Shift+L",
+                "mac": "MacCtrl+Shift+L"
+            },
+            "description": "Open Memo"
+        }
+    }
+}
