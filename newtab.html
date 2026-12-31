@@ -1,20 +1,23 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Memo</title>
-  <link href="styles.css" rel="stylesheet">
-  <style>
-    html,
-    body {
-      background: #202020;
-      height: 100%;
-      margin: 0;
-      overflow: hidden;
-    }
-  </style>
-</head>
-<body data-memo-page="true">
-  <script src="application.js"></script>
-</body>
+<!doctype html>
+<html lang="en" data-memo-page="true">
+  <head>
+    <meta charset="utf-8">
+    <title>Memo</title>
+    <link rel="icon" href="images/32-memo-browser-logo.png">
+    <script src="src/theme.js"></script>
+    <style>
+      html { background: #ffffff; }
+      html[data-theme="dark"] { background: #141414; }
+      body { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <script src="src/guard.js"></script>
+    <script src="src/store.js"></script>
+    <script src="src/markdown.js"></script>
+    <script src="src/editor.js"></script>
+    <script src="src/icons.js"></script>
+    <script src="src/styles.js"></script>
+    <script src="src/app.js"></script>
+  </body>
 </html>

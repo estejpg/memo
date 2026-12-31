@@ -1,22 +1,54 @@
 # Memo
 
-Memo is a lightweight Chrome extension that adds a small Markdown notebook to every page. It opens as a quiet companion chip, expands when you need space, and keeps notes synced through `chrome.storage.local`.
+Memo is a lightweight Chrome extension that adds a small Markdown notebook to every page. It opens as a quiet companion chip, expands when you need space, and keeps the same notes in every tab.
 
 ## Features
 
-- Floating notebook available on every page
-- Multiple Markdown notes with quick switching
-- Edit and preview modes
-- Formatting controls for common Markdown patterns
-- Theme and text-size preferences
-- Popup visibility toggle and keyboard command
-- Full-page new-tab notebook using the same saved notes
+- Floating notebook on every page, and a full-page notebook in each new tab
+- Multiple notes with search, and the open note follows you between tabs
+- Edit and preview modes, with checklists you can tick in the preview
+- Formatting tools, `⌘B` / `⌘I` / `⌘K` (`Ctrl` on Windows and Linux), and lists that continue on Enter
+- Undo for deleted notes, and a Recently deleted list that keeps them for 30 days
+- Export and import a backup from the new-tab page
+- Light and dark themes, and adjustable text size
+- Hide Memo everywhere or on one site from the toolbar popup
+- `Ctrl+Shift+L` opens and closes Memo. Change it at `chrome://extensions/shortcuts`
 
-## Local Development
+## Privacy
 
-1. Open `chrome://extensions`.
-2. Enable Developer mode.
-3. Choose Load unpacked.
-4. Select this project folder.
+Notes stay in this browser, in `chrome.storage.local`. Nothing is sent anywhere. The notebook is rendered in a closed shadow root, so the pages you visit cannot read your notes or see what you type.
 
-`index.html` can be opened directly in a browser for a lightweight local preview of the floating notebook shell.
+Uninstalling Memo deletes its notes, so export a backup first.
+
+## Local development
+
+1. Open `chrome://extensions` and enable Developer mode.
+2. Choose **Load unpacked** and select this folder.
+3. After changing code, reload the extension and then the page.
+
+`index.html` opens directly in a browser for a quick look at the interface.
+
+There is no build step, and the extension has no dependencies. Tests need Node 22 or later:
+
+```sh
+npm install
+npx playwright install chromium
+npm test          # unit and browser tests
+npm run package   # dist/memo-<version>.zip
+```
+
+## Structure
+
+| File | Purpose |
+| --- | --- |
+| `src/store.js` | Saves, syncs, migrates and restores notes |
+| `src/markdown.js` | Renders the preview safely |
+| `src/editor.js` | Formatting and list editing |
+| `src/guard.js` | Keeps typing and focus private from the page |
+| `src/app.js` | The notebook interface |
+| `src/styles.js`, `src/icons.js` | Its look |
+| `background.js` | Keyboard shortcut, migration and clean-up |
+
+### How notes are stored
+
+Each note has its own `memo:note:<id>` key, so a tab only writes the note it changed. If the same note was edited in two places at once, both versions are kept. Notes from version 1.1 are copied over on the first run, and the original `memoState` value is left in place as a backup.
