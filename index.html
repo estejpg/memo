@@ -1,29 +1,21 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Memo Preview</title>
-  <link href="styles.css" rel="stylesheet">
-  <style>
-    body {
-      background: #f4f1eb;
-      color: #2f2d29;
-      font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      margin: 0;
-      min-height: 100vh;
-      padding: 48px;
-    }
-
-    main {
-      max-width: 720px;
-    }
-  </style>
-</head>
-<body>
-  <main>
+  <head>
+    <meta charset="utf-8">
+    <title>Memo Preview</title>
+    <style>
+      body { max-width: 720px; margin: 0; padding: 48px; background: #f5f5f5; color: #111; font: 16px/1.5 system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
     <h1>Memo local preview</h1>
-    <p>This page exists only to preview the floating notebook shell outside a browser extension page.</p>
-  </main>
-  <script src="application.js"></script>
-</body>
+    <p>A quick look at the floating notebook without installing it. Notes are not saved here.</p>
+    <script src="src/guard.js"></script>
+    <script src="src/store.js"></script>
+    <script src="src/markdown.js"></script>
+    <script src="src/editor.js"></script>
+    <script src="src/icons.js"></script>
+    <script src="src/styles.js"></script>
+    <script src="src/app.js"></script>
+  </body>
 </html>
