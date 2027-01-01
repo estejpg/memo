@@ -31,11 +31,20 @@
   --shadow-small: 0 4px 16px rgba(0, 0, 0, 0.1);
   --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --shrink-ease: cubic-bezier(0.35, 0.35, 0.1, 1);
+  /* Where the open panel sits. Closed, it is exactly the chip. */
+  --w: min(620px, calc(100vw - 24px));
+  --h: min(560px, calc(100vh - 32px));
+  --gap: 16px;
+  --radius: 16px;
   color-scheme: light;
   color: var(--text);
   font: 400 13px/1.4 var(--font);
   -webkit-font-smoothing: antialiased;
 }
+
+.memo[data-view="full"], .memo[data-view="page"] { --w: 100vw; --h: 100vh; --gap: 0px; --radius: 0px; }
 
 .memo[data-theme="dark"] {
   --page: #141414;
@@ -63,67 +72,114 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
 
 .chip {
   position: fixed;
+  z-index: 1;
   bottom: 16px;
   left: calc(50% - 42px);
   width: 84px;
   height: 30px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 15px;
   background: var(--glass);
   box-shadow: var(--shadow-small);
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
   transform: translateX(var(--dock-shift, 0px));
-  transition: opacity 150ms ease, color 150ms ease, transform 220ms var(--ease-out), visibility 0s;
+  transition: opacity 120ms ease 200ms, color 150ms ease, transform 220ms var(--ease-out);
 }
 
 .chip:active { transform: translateX(var(--dock-shift, 0px)) scale(0.97); }
-.memo[data-open] .chip { visibility: hidden; opacity: 0; }
+.memo[data-open] .chip { visibility: hidden; opacity: 0; transition: opacity 60ms ease, visibility 0s 60ms; }
 
-/* Panel. It grows out of the chip and leaves faster than it arrives. */
+/* Panel. It grows out of the chip and shrinks back into it. Only this one box
+   changes size. What is inside (the face) keeps its layout and is scaled to match,
+   so no text moves about on the way. Transitions, so it can turn back midway. */
 
 .panel {
   position: fixed;
   right: 0;
   bottom: 16px;
   left: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(620px, calc(100vw - 24px));
-  height: min(560px, calc(100vh - 32px));
+  width: 84px;
+  height: 30px;
   margin-inline: auto;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 15px;
   background: var(--page);
-  box-shadow: var(--shadow);
-  opacity: 0;
+  box-shadow: var(--shadow-small);
   visibility: hidden;
-  transform: translateY(8px) scale(0.97);
-  transform-origin: 50% 100%;
-  transition: opacity 120ms ease, transform 160ms var(--ease-out), visibility 0s 160ms;
+  pointer-events: none;
+  transform: translateX(var(--dock-shift, 0px));
+  transition-property: width, height, bottom, border-radius, box-shadow, transform, opacity, visibility;
+  transition-duration: 320ms, 320ms, 320ms, 320ms, 320ms, 320ms, 160ms, 0s;
+  transition-delay: 0s, 0s, 0s, 0s, 0s, 0s, 0s, 320ms;
+  transition-timing-function: var(--shrink-ease);
 }
+
+/* With the chip turned off on this site there is nothing to land on. */
+.chip[hidden] ~ .panel { opacity: 0; }
 
 .memo[data-open] .panel {
+  bottom: var(--gap);
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: none;
-  transition: opacity 160ms ease, transform 240ms var(--ease-out), visibility 0s;
+  transition-duration: 340ms, 340ms, 340ms, 340ms, 340ms, 340ms, 100ms, 0s;
+  transition-delay: 0s;
+  transition-timing-function: var(--glide);
 }
 
-.memo[data-view="full"] .panel,
-.memo[data-view="page"] .panel {
+.memo[data-view="full"][data-open] .panel, .memo[data-view="page"] .panel { box-shadow: none; }
+
+/* The outline is drawn on top, so it never changes the size of the face. */
+.panel::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: opacity 200ms ease;
 }
 
-/* Keyboard actions happen many times a day and should feel immediate. */
-.memo[data-instant] .panel, .memo[data-instant] .chip, .memo[data-instant] .list { transition: none !important; }
+.memo[data-view="full"][data-open] .panel::after, .memo[data-view="page"] .panel::after { opacity: 0; }
+
+.face {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: var(--w);
+  height: var(--h);
+  margin-left: calc(var(--w) / -2);
+  contain: layout paint;
+  opacity: 0;
+  transform: scale(var(--shrink, 0.14));
+  transform-origin: 50% 0;
+  transition: transform 320ms var(--shrink-ease), opacity 160ms ease 40ms;
+}
+
+.memo[data-open] .face {
+  opacity: 1;
+  transform: none;
+  transition-property: transform, opacity, width, height, margin-left;
+  transition-duration: 340ms, 160ms, 340ms, 340ms, 340ms;
+  transition-delay: 0s;
+  transition-timing-function: var(--glide), ease, var(--glide), var(--glide), var(--glide);
+}
+
+/* The keyboard shortcut is used many times a day and should feel immediate. */
+.memo[data-instant] *, .memo[data-instant] *::after { transition: none !important; }
 
 /* Shared controls */
 
@@ -154,6 +210,7 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .chip:hover { color: var(--text); }
+  .card:hover { box-shadow: inset 0 0 0 1px var(--border); }
   .tool:hover:not(:disabled), .text-button:hover { background: var(--surface); color: var(--text); }
   .row:hover { background: var(--surface); }
 }
@@ -172,6 +229,11 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
   border-bottom: 1px solid var(--border);
 }
 
+/* In the full view the sidebar replaces this button, so it slides out of the way. */
+.head [data-action="list"] {
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--ease-out), margin-left 340ms var(--glide), opacity 160ms ease, visibility 0s;
+}
+
 .title {
   flex: 1;
   min-width: 0;
@@ -183,14 +245,15 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
   font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
+  transition: padding-left 340ms var(--glide);
 }
 
 .title::placeholder, .editor::placeholder, .search::placeholder { color: var(--muted); opacity: 1; }
 
 /* Body */
 
-.body { position: relative; display: flex; flex: 1; min-height: 0; }
-.sheet { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.body { position: relative; display: flex; flex: 1; min-height: 0; transition: padding-left 340ms var(--glide); }
+.sheet { position: relative; z-index: 1; background: var(--page); display: flex; flex: 1; flex-direction: column; min-width: 0; }
 
 .format {
   display: flex;
@@ -268,7 +331,9 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
   visibility: hidden;
   transform: scale(0.97);
   transform-origin: 16px 0;
-  transition: opacity 100ms ease, transform 100ms var(--ease-out), visibility 0s 100ms;
+  /* The sidebar keeps its shape until it has faded, then becomes the popover. */
+  transition: opacity 100ms ease, transform 100ms var(--ease-out), visibility 0s 100ms,
+    inset 0s 100ms allow-discrete, z-index 0s 100ms, width 0s 100ms, max-height 0s 100ms, border 0s 100ms, border-radius 0s 100ms, box-shadow 0s 100ms;
 }
 
 .memo[data-list] .list {
@@ -316,21 +381,23 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
 .backup { display: flex; gap: 2px; flex: none; padding: 6px 8px; border-top: 1px solid var(--border); }
 
 @media (min-width: 760px) {
+  .memo[data-view="full"] .body, .memo[data-view="page"] .body { padding-left: 264px; }
   .memo[data-view="full"] .list, .memo[data-view="page"] .list {
-    position: static;
+    inset: 0 auto 0 0;
     width: 264px;
-    max-height: none;
-    flex: none;
-    border: 0;
-    border-right: 1px solid var(--border);
+    max-height: 100%;
+    border-color: transparent var(--border) transparent transparent;
+    border-width: 0 1px 0 0;
+    /* Under the sheet, which slides over to uncover it. */
+    z-index: 0;
     border-radius: 0;
     box-shadow: none;
     opacity: 1;
     visibility: inherit;
     transform: none;
-    transition: none;
+    transition: opacity 160ms ease;
   }
-  .memo[data-view="full"] [data-action="list"], .memo[data-view="page"] [data-action="list"] { display: none; }
+  .memo[data-view="full"] [data-action="list"], .memo[data-view="page"] [data-action="list"] { margin-left: -38px; opacity: 0; visibility: hidden; }
   .memo[data-view="full"] .title, .memo[data-view="page"] .title { padding-left: 10px; }
 }
 
@@ -351,6 +418,80 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
 .memo[data-view="page"] .status { padding-left: 8px; }
 .status[data-tone="error"] { color: var(--warning); }
 .size { min-width: 32px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+
+/* Recent notes, shown by holding the chip. Holding a card shows the whole note. */
+
+.peek, .glance {
+  position: fixed;
+  bottom: 56px;
+  border: 1px solid var(--border);
+  background: var(--page);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 100ms ease, transform 120ms var(--ease-out), visibility 0s 120ms;
+}
+
+.peek {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), 160px);
+  gap: 8px;
+  padding: 8px;
+  border-radius: 18px;
+  transform: translateY(8px) scale(0.94);
+}
+
+.memo[data-peek] .peek, .memo[data-glance] .glance {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 120ms ease, transform 220ms var(--ease-out), visibility 0s;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 124px;
+  padding: 10px 12px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+  touch-action: manipulation;
+  transition: transform 160ms var(--ease-out);
+}
+
+.card:active { transform: scale(0.97); }
+.card strong { flex: none; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card .page { flex: 1; min-height: 0; margin: 4px 0 6px; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.45; mask-image: linear-gradient(#000 60%, transparent); }
+.card time { flex: none; color: var(--muted); font-size: 11px; }
+.page > * { margin: 0 0 3px; }
+.page h1, .page h2, .page h3, .page h4, .page h5, .page h6 { font-size: inherit; font-weight: 600; }
+.page ul, .page ol { padding-left: 14px; }
+.page .task { margin-left: -14px; list-style: none; }
+.page .task input { width: 9px; height: 9px; margin: 0 4px 0 0; accent-color: var(--muted); vertical-align: -1px; }
+.page blockquote { padding-left: 6px; border-left: 2px solid var(--border); }
+.page code, .page pre { margin: 0; font: inherit; }
+.page a { color: inherit; }
+.page mark { background: var(--mark); color: var(--mark-text); }
+.page strong { white-space: normal; }
+
+.glance {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-height: min(460px, calc(100vh - 80px));
+  overflow: hidden;
+  border-radius: 18px;
+  transform: scale(0.9);
+}
+
+.glance > h2 { flex: none; margin: 0; padding: 14px 20px 0; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.glance .preview { padding: 10px 20px 18px; font-size: 14px; }
 
 /* Messages */
 
@@ -401,9 +542,24 @@ svg { display: block; width: 18px; height: 18px; flex: none; }
 
 /* Keep the fades, drop the movement. */
 @media (prefers-reduced-motion: reduce) {
-  .panel, .memo[data-open] .panel, .list, .memo[data-list] .list, .toast, .toast[data-show] { transform: none; transition-duration: 120ms, 0s, 0s; }
-  .chip, .tool, .text-button, .toast button { transition-property: opacity, color, background-color; }
-  .tool:active, .text-button:active, .toast button:active { transform: none; }
+  .panel {
+    bottom: var(--gap);
+    width: var(--w);
+    height: var(--h);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transform: none;
+    transition: opacity 120ms ease, visibility 0s 120ms;
+  }
+  .memo[data-open] .panel { transition: opacity 120ms ease, visibility 0s; }
+  .face, .memo[data-open] .face { opacity: 1; transform: none; transition: none; }
+  .title, .body { transition: none; }
+  .peek, .glance, .memo[data-peek] .peek, .memo[data-glance] .glance { transform: none; transition-duration: 120ms, 0s, 0s; }
+  .list, .memo[data-list] .list, .toast, .toast[data-show] { transform: none; transition-duration: 120ms, 0s, 0s; }
+  .chip { transition: opacity 120ms ease, color 150ms ease; }
+  .tool, .text-button, .toast button, .head [data-action="list"] { transition-property: opacity, color, background-color; }
+  .tool:active, .text-button:active, .toast button:active, .card:active { transform: none; }
 }
 
 @media print { :host { display: none !important; } }
