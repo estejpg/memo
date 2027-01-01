@@ -33,8 +33,13 @@
     try {
       await chrome.tabs.sendMessage(tab.id, { action: "memo:open" });
     } catch (error) {
-      await chrome.tabs.create({ url: chrome.runtime.getURL("newtab.html") });
+      return openPage();
     }
+    window.close();
+  }
+
+  async function openPage() {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("notebook.html") });
     window.close();
   }
 
@@ -65,6 +70,7 @@
   }
 
   $("open").addEventListener("click", openMemo);
+  $("page").addEventListener("click", openPage);
   $("enabled").addEventListener("change", guarded(() => area.set({ [KEYS.enabled]: $("enabled").checked })));
   $("site-enabled").addEventListener("change", guarded(saveSite));
   $("shortcut").addEventListener("click", () => chrome.tabs.create({ url: "chrome://extensions/shortcuts" }));

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SHIPPED = ["manifest.json", "background.js", "newtab.html", "popup.html", "popup.css", "popup.js", "images", "src"];
+const SHIPPED = ["manifest.json", "background.js", "notebook.html", "popup.html", "popup.css", "popup.js", "images", "src"];
 
 const PAGE = `<!doctype html><title>Page</title><body style="font:16px system-ui;padding:40px">
   <h1>An article</h1><p>Text to read.</p><input id="field" value="page field">

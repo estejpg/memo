@@ -4,13 +4,13 @@ Memo is a lightweight Chrome extension that adds a small Markdown notebook to ev
 
 ## Features
 
-- Floating notebook on every page, and a full-page notebook in each new tab
+- Floating notebook on every page, and a full-page notebook you open from the toolbar popup. Your new tab page is left alone
 - Multiple notes with search, and the open note follows you between tabs
 - Press and hold the Memo button to see your six most recent notes as cards. Hold a card to read the whole note, or click it to open it
 - Edit and preview modes, with checklists you can tick in the preview
 - Formatting tools, `⌘B` / `⌘I` / `⌘K` (`Ctrl` on Windows and Linux), and lists that continue on Enter
 - Undo for deleted notes, and a Recently deleted list that keeps them for 30 days
-- Export and import a backup from the new-tab page
+- Export and import a backup from the full page
 - Light and dark themes, and adjustable text size
 - Hide Memo everywhere or on one site from the toolbar popup
 - `Ctrl+Shift+L` opens and closes Memo. Change it at `chrome://extensions/shortcuts`. With the Memo button focused, the Up arrow shows recent notes
