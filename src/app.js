@@ -7,6 +7,8 @@
   const HOST_TAG = "memo-notebook";
   const SHADOW_MODE = "closed";
   const TOAST_MS = 8000;
+  const CHIP_WIDTH = 84;
+  const HOLD_MS = 320;
   const isPage = document.documentElement.dataset.memoPage === "true";
   const isExtension = Memo.isContextAlive();
 
@@ -21,7 +23,7 @@
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(Memo.css);
   shadow.adoptedStyleSheets = [sheet];
-  shadow.innerHTML = '<div class="memo" data-view="float"><button class="chip" type="button" aria-label="Open Memo" hidden>memo</button></div>';
+  shadow.innerHTML = '<div class="memo" data-view="float"><button class="chip" type="button" aria-label="Open Memo" title="Hold to see recent notes" aria-keyshortcuts="ArrowUp" hidden>memo</button></div>';
 
   const root = shadow.querySelector(".memo");
   const chip = shadow.querySelector(".chip");
@@ -64,7 +66,7 @@
     panel.className = "panel";
     panel.setAttribute("role", isPage ? "main" : "dialog");
     panel.setAttribute("aria-label", "Memo notebook");
-    panel.innerHTML = `
+    panel.innerHTML = `<div class="face">
       <header class="head">
         ${tool("list", "All notes", "notes", ' aria-expanded="false" aria-controls="memo-list"')}
         <input class="title" type="text" aria-label="Note title" placeholder="Untitled" autocomplete="off">
@@ -111,12 +113,14 @@
           ${tool("larger", "Larger text", "plus")}
         </div>
       </footer>
-      <div class="toast" role="status"><span></span><button type="button" data-action="toast"></button></div>`;
+      <div class="toast" role="status"><span></span><button type="button" data-action="toast"></button></div>
+    </div>`;
     root.append(panel);
 
     const find = (selector) => panel.querySelector(selector);
     ui = {
       panel,
+      face: find(".face"),
       title: find(".title"),
       editor: find(".editor"),
       preview: find(".preview"),
@@ -143,6 +147,29 @@
       ui.editor.value = note.body;
     });
     if (ui.file) ui.file.addEventListener("change", importFile);
+    if (!isPage) buildPeek();
+  }
+
+  function buildPeek() {
+    ui.peek = document.createElement("div");
+    ui.peek.className = "peek";
+    ui.peek.setAttribute("role", "group");
+    ui.peek.setAttribute("aria-label", "Recent notes");
+    ui.glance = document.createElement("div");
+    ui.glance.className = "glance";
+    ui.glance.setAttribute("aria-hidden", "true");
+    ui.glance.innerHTML = '<h2></h2><div class="preview"></div>';
+    root.append(ui.peek, ui.glance);
+
+    onHold(ui.peek, (target) => target.closest(".card"), startGlance, endGlance);
+    ui.peek.addEventListener("mousedown", (event) => event.preventDefault());
+    ui.peek.addEventListener("click", (event) => {
+      const card = event.target.closest(".card");
+      if (!card) return;
+      store.setActive(card.dataset.id);
+      render();
+      open();
+    });
   }
 
   function attach() {
@@ -154,6 +181,7 @@
       ready = store.load().then(() => {
         build();
         render();
+        measure();
       });
       ready.catch((error) => {
         ready = null;
@@ -232,6 +260,7 @@
     }
     renderMode();
     renderRows();
+    if ("peek" in root.dataset) renderPeek();
   }
 
   function relativeDate(time) {
@@ -277,6 +306,139 @@
       const row = Array.from(ui.rows.querySelectorAll("[data-id]")).find((item) => item.dataset.id === focusedId);
       if (row) row.focus();
     }
+  }
+
+  /* ---------- Recent notes ---------- */
+
+  // A press that stays down. Letting go early is an ordinary click, and letting
+  // go late ends the hold without clicking.
+  function onHold(area, pick, start, end) {
+    let timer = null;
+    let origin = null;
+    let held = false;
+    const cancel = () => {
+      clearTimeout(timer);
+      origin = null;
+    };
+    const release = () => {
+      cancel();
+      if (!held) return;
+      if (end) end();
+      // The click that follows belongs to the hold. Anything later does not.
+      setTimeout(() => (held = false));
+    };
+    area.addEventListener("pointerdown", (event) => {
+      held = false;
+      const target = pick(event.target);
+      if (!target || event.button !== 0 || event.ctrlKey) return;
+      origin = event;
+      timer = setTimeout(() => {
+        held = true;
+        start(target);
+      }, HOLD_MS);
+    });
+    window.addEventListener("pointermove", (event) => {
+      if (origin && !held && Math.hypot(event.clientX - origin.clientX, event.clientY - origin.clientY) > 10) cancel();
+    }, { capture: true, passive: true });
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", release);
+    area.addEventListener("contextmenu", (event) => {
+      if (origin || held) event.preventDefault();
+    });
+    area.addEventListener("click", (event) => {
+      if (held) event.stopImmediatePropagation();
+    }, true);
+  }
+
+  // Centers a popup on the chip, and grows it from there.
+  function place(popup, x) {
+    const chipBox = chip.getBoundingClientRect();
+    const center = chipBox.left + chipBox.width / 2;
+    const left = Math.max(12, Math.min(center - popup.offsetWidth / 2, window.innerWidth - 12 - popup.offsetWidth));
+    popup.style.left = `${left}px`;
+    return (x === undefined ? center : x) - left;
+  }
+
+  const PEEK_COLUMNS = { 1: 1, 2: 2, 4: 2 };
+
+  function renderPeek() {
+    const e = Memo.escapeHtml;
+    const focused = shadow.activeElement;
+    const focusedId = focused && ui.peek.contains(focused) ? focused.dataset.id : "";
+    const written = store.list().filter((note) => note.title.trim() || note.body.trim());
+    const notes = (written.length ? written : store.list()).slice(0, window.innerHeight < 380 ? 3 : 6);
+    const room = Math.max(1, Math.floor((window.innerWidth - 32) / 168));
+    ui.peek.style.setProperty("--columns", Math.min(room, PEEK_COLUMNS[notes.length] || 3));
+    ui.peek.innerHTML = notes
+      .map((note) => {
+        // Without a title, the first line already stands in for it.
+        const body = note.title.trim() ? note.body : note.body.trimStart().replace(/^.*\n?/, "");
+        return `<button class="card" type="button" data-id="${e(note.id)}" aria-label="Open ${e(Memo.displayTitle(note))}">
+          <strong>${e(Memo.displayTitle(note))}</strong><div class="page" inert>${Memo.renderMarkdown(body.slice(0, 400))}</div><time>${e(relativeDate(note.updatedAt))}</time></button>`;
+      })
+      .join("");
+    if (focusedId) {
+      const card = Array.from(ui.peek.children).find((item) => item.dataset.id === focusedId);
+      if (card) card.focus();
+    }
+    ui.peek.style.transformOrigin = `${place(ui.peek)}px calc(100% + 24px)`;
+  }
+
+  async function openPeek(options) {
+    if (!Memo.isContextAlive() && isExtension && !ui) return;
+    await ensureReady();
+    if ("open" in root.dataset || "peek" in root.dataset) return;
+    const show = () => {
+      root.dataset.peek = "";
+      if (options && options.instant) ui.peek.firstElementChild.focus();
+    };
+    renderPeek();
+    void ui.peek.offsetWidth;
+    if (options && options.instant) instantly(show);
+    else show();
+    window.addEventListener("pointerdown", onPointerOutside, true);
+    window.addEventListener("keydown", onEscapeOutside, true);
+  }
+
+  function closePeek() {
+    if (!("peek" in root.dataset)) return;
+    endGlance();
+    delete root.dataset.peek;
+    window.removeEventListener("pointerdown", onPointerOutside, true);
+    window.removeEventListener("keydown", onEscapeOutside, true);
+  }
+
+  function onPointerOutside(event) {
+    if (event.target !== host) closePeek();
+  }
+
+  function onEscapeOutside(event) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closePeek();
+  }
+
+  function startGlance(card) {
+    const note = store.get(card.dataset.id);
+    if (!note) return;
+    ui.glance.querySelector("h2").textContent = Memo.displayTitle(note);
+    const page = ui.glance.querySelector(".preview");
+    page.innerHTML = Memo.renderMarkdown(note.body) || '<p class="empty">This note is empty.</p>';
+    ui.glance.style.width = `${Math.min(Math.max(ui.peek.offsetWidth, 400), window.innerWidth - 24)}px`;
+    ui.glance.style.minHeight = `${ui.peek.offsetHeight}px`;
+    const box = card.getBoundingClientRect();
+    const x = place(ui.glance, box.left + box.width / 2);
+    const top = window.innerHeight - 56 - ui.glance.offsetHeight;
+    ui.glance.style.transformOrigin = `${x}px ${box.top + box.height / 2 - top}px`;
+    void ui.glance.offsetWidth;
+    page.scrollTop = 0;
+    root.dataset.glance = "";
+  }
+
+  function endGlance() {
+    delete root.dataset.glance;
   }
 
   /* ---------- Feedback ---------- */
@@ -326,6 +488,11 @@
     requestAnimationFrame(() => delete root.dataset.instant);
   }
 
+  // How small the face gets when the panel is the size of the chip.
+  function measure() {
+    root.style.setProperty("--shrink", String(CHIP_WIDTH / ui.face.offsetWidth));
+  }
+
   function focusNote() {
     const target = store.prefs().mode === "preview" ? ui.preview : ui.editor;
     target.focus({ preventScroll: true });
@@ -335,6 +502,7 @@
     attach();
     if (!Memo.isContextAlive() && isExtension && !ui) return;
     await ensureReady();
+    closePeek();
     if ("open" in root.dataset) return focusNote();
     const active = document.activeElement;
     returnFocus = active && active !== document.body && active !== host ? active : null;
@@ -352,19 +520,25 @@
   function close(options) {
     if (isPage || !ui || !("open" in root.dataset)) return;
     store.flush();
+    measure();
     const hide = () => {
       setList(false);
       delete root.dataset.open;
     };
     if (options && options.instant) instantly(hide);
     else hide();
-    // The panel is still fading out, so its size can only change afterwards.
-    setTimeout(() => {
-      if (!("open" in root.dataset)) setFull(false);
-    }, 180);
     if (shadow.activeElement) shadow.activeElement.blur();
     if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
+
+    // A full-screen panel keeps its layout until it has shrunk into the chip.
+    if (root.dataset.view !== "full") return;
+    const motion = ui.panel.getAnimations().map((animation) => animation.finished);
+    Promise.allSettled(motion).then(() => {
+      if ("open" in root.dataset) return;
+      instantly(() => setFull(false));
+      measure();
+    });
   }
 
   function toggle() {
@@ -542,9 +716,32 @@
     return next;
   }
 
+  // The keyboard way to recent notes: Up from the chip, arrows between the cards.
+  function onPeekKey(event, focused) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePeek();
+      chip.focus();
+    } else if (focused === chip) {
+      if (event.key !== "ArrowUp") return;
+      event.preventDefault();
+      if ("peek" in root.dataset) ui.peek.lastElementChild.focus();
+      else openPeek({ instant: true });
+    } else if (/^Arrow/.test(event.key)) {
+      event.preventDefault();
+      const columns = Number(ui.peek.style.getPropertyValue("--columns"));
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+      const next = ui.peek.children[Array.from(ui.peek.children).indexOf(focused) + step];
+      if (next) next.focus();
+      else if (event.key === "ArrowDown") chip.focus();
+    }
+  }
+
   function onKeyDown(event) {
     if (event.isComposing) return;
     const focused = shadow.activeElement;
+    if (focused === chip || (ui && ui.peek && ui.peek.contains(focused))) return onPeekKey(event, focused);
+    if (!ui) return;
     const command = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 
     if (event.key === "Escape") {
@@ -553,7 +750,7 @@
         setList(false);
         focusNote();
       } else if (root.dataset.view === "full") setFull(false);
-      else close({ instant: true });
+      else close();
       return;
     }
 
@@ -597,14 +794,14 @@
 
   guard.host = host;
   guard.onEvent = (event) => {
-    if (!ui) return;
     if (event.type === "keydown") onKeyDown(event);
-    else if (event.type === "input") onInput();
+    else if (event.type === "input" && ui) onInput();
   };
 
   // Pressing the chip must not take focus, or there would be nothing to return to.
   chip.addEventListener("pointerdown", (event) => event.preventDefault());
   chip.addEventListener("mousedown", (event) => event.preventDefault());
+  onHold(chip, () => chip, () => openPeek());
   chip.addEventListener("click", () => open());
   darkQuery.addEventListener("change", renderPrefs);
 
@@ -663,7 +860,11 @@
   } else {
     applyVisibility().catch(() => {});
     sitBesidePiko();
-    window.addEventListener("resize", sitBesidePiko, { passive: true });
+    window.addEventListener("resize", () => {
+      sitBesidePiko();
+      closePeek();
+      if (ui && !("open" in root.dataset)) measure();
+    }, { passive: true });
     new MutationObserver(attach).observe(document.documentElement, { childList: true });
     new MutationObserver(sitBesidePiko).observe(document.documentElement, { attributeFilter: ["data-piko-dock"] });
   }
