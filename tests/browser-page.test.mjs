@@ -136,7 +136,19 @@ test("the keyboard command toggles Memo, or opens the full page where it cannot 
   const blank = await memo.context.newPage();
   await blank.goto("chrome://version");
   const [tab] = await Promise.all([memo.context.waitForEvent("page"), command()]);
-  assert.match(tab.url(), /newtab\.html/);
+  assert.match(tab.url(), /notebook\.html/);
+});
+
+test("new tabs are left alone, and the popup opens the full page", async () => {
+  const blank = await memo.context.newPage();
+  await blank.goto("chrome://newtab");
+  assert.equal(await blank.evaluate(() => document.documentElement.dataset.memoPage), undefined);
+  assert.doesNotMatch(blank.url(), /notebook/);
+  const popup = await memo.context.newPage();
+  await popup.goto(`chrome-extension://${memo.id}/popup.html`);
+  const [page] = await Promise.all([memo.context.waitForEvent("page"), popup.locator("#page").click()]);
+  assert.match(page.url(), /notebook\.html/);
+  await page.locator('[data-action="export"]').waitFor();
 });
 
 test("the chip moves beside Piko's menu and survives page rewrites", async () => {

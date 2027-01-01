@@ -1,4 +1,4 @@
-// The notebook itself: the floating version on web pages and the full new-tab page.
+// The notebook itself: the floating version on web pages and the full page.
 (function () {
   "use strict";
 
@@ -216,7 +216,7 @@
     const theme = currentTheme();
     root.dataset.theme = theme;
     if (isPage) {
-      // Read by theme.js before the next new tab paints.
+      // Read by theme.js before the full page next paints.
       localStorage.setItem("memo-theme", theme);
       document.documentElement.dataset.theme = theme;
     }

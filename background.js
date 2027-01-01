@@ -16,7 +16,7 @@ async function toggleInActiveTab() {
   } catch (error) {
     // Browser pages, the Web Store and tabs opened before Memo was installed
     // cannot show the floating notebook, so open the full page instead.
-    await chrome.tabs.create({ url: chrome.runtime.getURL("newtab.html") });
+    await chrome.tabs.create({ url: chrome.runtime.getURL("notebook.html") });
   }
 }
 

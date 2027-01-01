@@ -75,19 +75,19 @@ test("notes from the previous version are still there", async () => {
   assert.equal(await page.locator(".size").textContent(), "18");
 });
 
-test("the new-tab page and pages share the same notes", async () => {
+test("the full page and pages share the same notes", async () => {
   const page = await memo.openMemo();
   await page.locator(".editor").fill("- [ ] buy milk");
   await saved("- [ ] buy milk");
-  const tab = await memo.open(`chrome-extension://${memo.id}/newtab.html`);
-  await until(async () => (await tab.locator(".editor").inputValue()) === "- [ ] buy milk", "the new tab shows it");
+  const tab = await memo.open(`chrome-extension://${memo.id}/notebook.html`);
+  await until(async () => (await tab.locator(".editor").inputValue()) === "- [ ] buy milk", "the full page shows it");
   await tab.locator('[data-action="mode"]').click();
   await tab.locator('.preview input[type="checkbox"]').check();
   await saved("- [x] buy milk");
 });
 
 test("a backup exports and imports", async () => {
-  const tab = await memo.open(`chrome-extension://${memo.id}/newtab.html`);
+  const tab = await memo.open(`chrome-extension://${memo.id}/notebook.html`);
   await tab.locator(".editor").fill("back me up");
   await saved("back me up");
   const [download] = await Promise.all([tab.waitForEvent("download"), tab.locator('[data-action="export"]').click()]);
